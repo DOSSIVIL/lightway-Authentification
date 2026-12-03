@@ -41,8 +41,9 @@ public class JwtService {
         );
 
         return Jwts.builder()
-                .subject(user.getEmail())
-                .claim("userId", user.getId().toString())
+                .subject(user.getId().toString())
+                .claim("email", user.getEmail())
+                .claim("mustChangePassword", user.isMustChangePassword())
                 .claim("tokenType", "access")
                 .issuedAt(now)
                 .expiration(expiration)
@@ -69,11 +70,11 @@ public class JwtService {
     }
 
     public String extractEmail(String token) {
-        return extractAllClaims(token).getSubject();
+        return extractAllClaims(token).get("email", String.class);
     }
 
     public String extractUserId(String token) {
-        return extractAllClaims(token).get("userId", String.class);
+        return extractAllClaims(token).getSubject();
     }
 
     public String extractRole(String token) {

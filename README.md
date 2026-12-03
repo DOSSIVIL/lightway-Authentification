@@ -1,72 +1,106 @@
-# LightWay Authentification
+# LightWay Authentication
 
-Microservice Spring Boot pour la future authentification de la plateforme
-LightWay. Le dépôt contient le socle technique et l'organisation HMVC; les
-endpoints et la logique métier d'authentification restent à implémenter.
+Spring Boot is the identity/authentication service. It verifies passwords,
+handles Google sign-in and password resets, and issues the access JWT consumed
+by the Angular admin and the NestJS users API.
 
-## Architecture HMVC
-
-Chaque fonctionnalité est organisée en module. Un module contient ses propres
-contrôleurs, services, repositories, DTO et modèles, au lieu de regrouper toutes
-les classes du même type dans un seul dossier global.
+## Request flow
 
 ```text
-src/
-├── main/
-│   ├── java/cm/lightway/authentication/
-│   │   ├── LightwayAuthenticationApplication.java
-│   │   ├── config/                       # Configuration Spring transversale
-│   │   ├── common/
-│   │   │   └── exception/                # Réponses et erreurs communes
-│   │   └── modules/
-│   │       ├── auth/
-│   │       │   ├── controller/           # Routes login, logout, mot de passe
-│   │       │   ├── service/              # Cas d'utilisation d'authentification
-│   │       │   ├── repository/           # Accès aux données nécessaires à auth
-│   │       │   ├── dto/                  # Contrats HTTP entrée/sortie
-│   │       │   └── security/             # Filtres, JWT et principal courant
-│   │       └── users/
-│   │           ├── entity/               # Modèle User partagé avec le backend
-│   │           └── repository/           # Recherche des utilisateurs
-│   └── resources/
-│       └── application.properties        # PostgreSQL, port, JWT et CORS
-└── test/
-    └── java/cm/lightway/authentication/
-        └── modules/auth/                 # Tests unitaires et d'intégration
+Angular admin (/api/*)
+        |
+        v
+NestJS API Gateway (:3000)
+    |                       |
+    | /auth/*, /oauth2/*    | /users/*, /roles/*, /profile/*, /mail/*
+    v                       v
+Spring Authentication     NestJS Users API
+(:8081/api)                (:3001)
+    |                       |
+    +------ shared PostgreSQL database ------+
 ```
 
-## Socle technique
+Spring owns credential verification, password changes, password reset and
+Google OAuth. NestJS continues to own user/role administration and validates
+Spring's JWT before serving protected endpoints. The Nest auth module contains
+only JWT verification and bootstrap-admin provisioning; it no longer exposes
+login, password-change or reset endpoints.
 
-- Java 25 et Spring Boot (version déclarée dans `pom.xml`)
-- Spring Web MVC, Spring Security, Bean Validation et Spring Data JPA
-- PostgreSQL, partagé avec le backend existant
-- Dépendances JJWT prévues pour les jetons; leur implémentation appartient au
-  module `auth`
-- `ddl-auto=validate`: le service valide le schéma existant et ne crée ni ne
-  modifie automatiquement les tables
+Both backend services must use the **same private `JWT_SECRET`**. Spring issues
+15-minute Bearer tokens with `sub` set to the user UUID and the `email` and
+`mustChangePassword` claims expected by Nest. The Angular app stores the token
+for the current browser session and sends it through the API gateway.
 
-## Configuration locale
+## Google OAuth
 
-1. Copier `.env.example` vers `.env` et adapter les valeurs PostgreSQL.
-2. S'assurer que la base `lightway_cameroon` est déjà initialisée par le
-   backend principal.
-3. Démarrer PostgreSQL avec `docker compose up -d postgres`, si nécessaire.
-4. Lancer l'application avec `.\mvnw.cmd spring-boot:run`.
+The OAuth client secret must exist only in the ignored `.env` file or the
+deployment secret store; never commit it or put it in Angular. Set:
 
-Les variables peuvent aussi être définies dans l'environnement du système.
-Ne jamais committer `.env` ni un vrai secret JWT.
+```dotenv
+GOOGLE_CLIENT_ID=your-public-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-private-client-secret
+GOOGLE_REDIRECT_URI=http://localhost:3000/auth/google/callback
+FRONTEND_URL=http://localhost:4200
+```
 
-## Contrat existant à préserver
+In Google Cloud Console, allow the redirect URI exactly as configured above.
+The Angular button opens the gateway's `/oauth2/authorization/google` route.
+After Google verifies the identity, Spring accepts only verified email
+addresses already associated with an active LightWay account. It redirects
+back with a random one-time code (not a JWT); Angular exchanges that code
+server-to-server for the same Bearer response as password login. Codes expire
+after 60 seconds and may be used once. They are held in memory, so run one
+authentication-service instance unless this store is moved to shared storage.
+Accounts still requiring their initial temporary-password change must first
+complete that change with password login before Google sign-in is enabled.
 
-Le backend actuel expose notamment `POST /auth/login` avec `{ "email",
-"password" }` et retourne `accessToken`, `tokenType`, `expiresIn` et
-`mustChangePassword`. Le frontend admin attend un jeton Bearer. Avant de
-remplacer l'ancien service, le coéquipier doit confirmer le contrat complet,
-les règles de changement de mot de passe et la stratégie de rôles avec l'équipe.
+The client ID is public by design. If a client secret has been exposed, revoke
+it in Google Cloud Console and generate a replacement before enabling OAuth.
 
-## Commandes
+## Configuration and local startup
 
-```powershell
-.\mvnw.cmd test
-.\mvnw.cmd spring-boot:run
+1. Copy `.env.example` to `.env`; provide database values, the shared JWT
+   secret, Google client secret and SMTP app password. Keep `.env` untracked.
+   Set `COOKIE_SECURE=true` when serving over HTTPS in production.
+2. Start PostgreSQL locally and ensure it uses the same database/schema as
+   Nest. The Spring Boot Docker Compose integration is disabled for local runs.
+   The auth service uses `ddl-auto=validate` and does not create or migrate
+   user tables.
+3. From this directory, start Spring:
+
+   ```sh
+   ./mvnw spring-boot:run
+   ```
+
+4. From `lightway-backend`, start the Nest users API and API gateway. The
+   gateway defaults to forwarding auth to `http://localhost:8081/api`; set
+   `AUTH_SERVICE_URL` if the address differs. Set the same `JWT_SECRET` for
+   both backend processes.
+5. From `lightway-admin`, start Angular with its existing proxy config. The
+   browser uses `/api`; the proxy sends requests to the Nest gateway on port
+   3000.
+
+The backend Docker Compose file also builds this service from the sibling
+`lightway-Authentification` directory and routes auth traffic to it.
+
+## Auth API (through the gateway)
+
+| Method | Path | Access | Purpose |
+| ------ | ---- | ------ | ------- |
+| `POST` | `/auth/login` | Public | Verify email/password and issue a 15-minute JWT |
+| `POST` | `/auth/change-password` | Bearer token | Change password and return a replacement JWT |
+| `GET` | `/oauth2/authorization/google` | Public browser redirect | Start Google OAuth |
+| `POST` | `/auth/google/exchange` | Public, one-time code | Exchange OAuth code for a JWT |
+| `POST` | `/auth/password-reset` | Public | Request reset email without disclosing account existence |
+| `POST` | `/auth/password-reset/confirm` | Public, one-time token | Set a new password |
+
+Password reset email requires `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_HOST`,
+`MAIL_PORT` and `MAIL_FROM`. For Gmail, use a Google App Password, not the
+Google OAuth client secret.
+
+## Validation
+
+```sh
+./mvnw test
+./mvnw -DskipTests package
 ```

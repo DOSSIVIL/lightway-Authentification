@@ -31,6 +31,27 @@ public class User {
     @Column(name = "\"mustChangePassword\"", nullable = false)
     private boolean mustChangePassword;
 
+    @Column(name = "\"firstLoginAt\"")
+    private java.time.OffsetDateTime firstLoginAt;
+
+    @Column(name = "\"lastLoginAt\"")
+    private java.time.OffsetDateTime lastLoginAt;
+
+    @Column(name = "\"loginCount\"", nullable = false)
+    private int loginCount;
+
+    @Column(name = "\"failedAttempts\"", nullable = false)
+    private short failedAttempts;
+
+    @Column(name = "\"lockedUntil\"")
+    private java.time.OffsetDateTime lockedUntil;
+
+    @Column(name = "\"resetPasswordTokenHash\"")
+    private String resetPasswordTokenHash;
+
+    @Column(name = "\"resetPasswordExpiresAt\"")
+    private java.time.OffsetDateTime resetPasswordExpiresAt;
+
     public User() {
     }
 
@@ -54,7 +75,71 @@ public class User {
         return status;
     }
 
+    public void setStatus(UserStatus status) {
+        this.status = status;
+    }
+
     public boolean isMustChangePassword() {
         return mustChangePassword;
+    }
+
+    public java.time.OffsetDateTime getFirstLoginAt() {
+        return firstLoginAt;
+    }
+
+    public void setFirstLoginAt(java.time.OffsetDateTime firstLoginAt) {
+        this.firstLoginAt = firstLoginAt;
+    }
+
+    public void setLastLoginAt(java.time.OffsetDateTime lastLoginAt) {
+        this.lastLoginAt = lastLoginAt;
+    }
+
+    public int getLoginCount() {
+        return loginCount;
+    }
+
+    public void setLoginCount(int loginCount) {
+        this.loginCount = loginCount;
+    }
+
+    public short getFailedAttempts() {
+        return failedAttempts;
+    }
+
+    public void setFailedAttempts(short failedAttempts) {
+        this.failedAttempts = failedAttempts;
+    }
+
+    public java.time.OffsetDateTime getLockedUntil() {
+        return lockedUntil;
+    }
+
+    public void setLockedUntil(java.time.OffsetDateTime lockedUntil) {
+        this.lockedUntil = lockedUntil;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public void setMustChangePassword(boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
+    }
+
+    public String getResetPasswordTokenHash() {
+        return resetPasswordTokenHash;
+    }
+
+    public void setResetPasswordTokenHash(String resetPasswordTokenHash) {
+        this.resetPasswordTokenHash = resetPasswordTokenHash;
+    }
+
+    public java.time.OffsetDateTime getResetPasswordExpiresAt() {
+        return resetPasswordExpiresAt;
+    }
+
+    public void setResetPasswordExpiresAt(java.time.OffsetDateTime resetPasswordExpiresAt) {
+        this.resetPasswordExpiresAt = resetPasswordExpiresAt;
     }
 }
