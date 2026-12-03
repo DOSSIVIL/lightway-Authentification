@@ -69,6 +69,7 @@ public class SecurityConfig {
                         "/auth/password-reset",
                         "/auth/password-reset/confirm",
                         "/auth/google/callback",
+                        "/auth/mobile/google",
                         "/oauth2/**",
                         "/health",
                         "/error")

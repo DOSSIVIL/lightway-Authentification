@@ -23,6 +23,18 @@ public class User {
     @Column(name = "\"avatarUrl\"", length = 2048)
     private String avatarUrl;
 
+    @Column(name = "\"mobileConsentVersion\"", length = 50)
+    private String mobileConsentVersion;
+
+    @Column(name = "\"mobileConsentAt\"")
+    private java.time.OffsetDateTime mobileConsentAt;
+
+    @Column(name = "\"mobileProfileCompleted\"", nullable = false)
+    private boolean mobileProfileCompleted;
+
+    @Column(name = "\"vehicleType\"", length = 20)
+    private String vehicleType;
+
     @Column(name = "\"passwordHash\"", nullable = false)
     private String passwordHash;
 
@@ -66,8 +78,16 @@ public class User {
         return name;
     }
 
+    public void setName(String name) {
+        this.name = name;
+    }
+
     public String getEmail() {
         return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
     }
 
     public String getAvatarUrl() {
@@ -76,6 +96,38 @@ public class User {
 
     public void setAvatarUrl(String avatarUrl) {
         this.avatarUrl = avatarUrl;
+    }
+
+    public String getMobileConsentVersion() {
+        return mobileConsentVersion;
+    }
+
+    public void setMobileConsentVersion(String mobileConsentVersion) {
+        this.mobileConsentVersion = mobileConsentVersion;
+    }
+
+    public java.time.OffsetDateTime getMobileConsentAt() {
+        return mobileConsentAt;
+    }
+
+    public void setMobileConsentAt(java.time.OffsetDateTime mobileConsentAt) {
+        this.mobileConsentAt = mobileConsentAt;
+    }
+
+    public boolean isMobileProfileCompleted() {
+        return mobileProfileCompleted;
+    }
+
+    public void setMobileProfileCompleted(boolean mobileProfileCompleted) {
+        this.mobileProfileCompleted = mobileProfileCompleted;
+    }
+
+    public String getVehicleType() {
+        return vehicleType;
+    }
+
+    public void setVehicleType(String vehicleType) {
+        this.vehicleType = vehicleType;
     }
 
     public String getPasswordHash() {
