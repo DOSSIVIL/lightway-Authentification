@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Date;
 
 @Service
@@ -32,7 +33,10 @@ public class JwtService {
         this.expirationSeconds = expirationSeconds;
     }
 
-    public String generateAccessToken(User user) {
+    public String generateAccessToken(
+            User user,
+            List<String> roles,
+            List<String> permissions) {
 
         Date now = new Date();
 
@@ -44,6 +48,8 @@ public class JwtService {
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
                 .claim("mustChangePassword", user.isMustChangePassword())
+                .claim("roles", roles)
+                .claim("permissions", permissions)
                 .claim("tokenType", "access")
                 .issuedAt(now)
                 .expiration(expiration)

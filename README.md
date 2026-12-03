@@ -28,8 +28,11 @@ login, password-change or reset endpoints.
 
 Both backend services must use the **same private `JWT_SECRET`**. Spring issues
 15-minute Bearer tokens with `sub` set to the user UUID and the `email` and
-`mustChangePassword` claims expected by Nest. The Angular app stores the token
-for the current browser session and sends it through the API gateway.
+`mustChangePassword` claims expected by Nest. It also includes the user's
+currently active role codes and permission codes for Angular's access-aware
+navigation; Nest independently checks permissions against PostgreSQL for every
+protected request. The Angular app stores the token for the current browser
+session and sends it through the API gateway.
 
 ## Google OAuth
 

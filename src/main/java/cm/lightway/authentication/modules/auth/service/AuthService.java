@@ -110,12 +110,7 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(false);
         userRepository.save(user);
-        return new LoginResponse(
-                user.getEmail(),
-                jwtService.generateAccessToken(user),
-                900,
-                false
-        );
+        return createLoginResponse(user);
     }
 
     private LoginResponse completeLogin(User user, OffsetDateTime now) {
@@ -126,9 +121,17 @@ public class AuthService {
         user.setLastLoginAt(now);
         user.setLoginCount(user.getLoginCount() + 1);
         userRepository.save(user);
+        return createLoginResponse(user);
+    }
+
+    private LoginResponse createLoginResponse(User user) {
         return new LoginResponse(
                 user.getEmail(),
-                jwtService.generateAccessToken(user),
+                jwtService.generateAccessToken(
+                        user,
+                        userRepository.findActiveRoleCodes(user.getId()),
+                        userRepository.findActivePermissionCodes(user.getId())
+                ),
                 900,
                 user.isMustChangePassword()
         );
