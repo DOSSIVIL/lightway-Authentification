@@ -43,11 +43,13 @@ public class GoogleLoginSuccessHandler implements AuthenticationSuccessHandler {
         OAuth2User googleUser = (OAuth2User) authentication.getPrincipal();
         String email = googleUser.getAttribute("email");
         Boolean emailVerified = googleUser.getAttribute("email_verified");
+        String pictureUrl = googleUser.getAttribute("picture");
 
         try {
             LoginResponse login = authService.loginWithGoogle(
                     email,
-                    Boolean.TRUE.equals(emailVerified)
+                    Boolean.TRUE.equals(emailVerified),
+                    pictureUrl
             );
             String code = codeStore.issue(login);
             response.setHeader("Referrer-Policy", "no-referrer");

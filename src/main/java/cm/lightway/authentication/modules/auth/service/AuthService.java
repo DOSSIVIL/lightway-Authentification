@@ -8,6 +8,7 @@ import cm.lightway.authentication.modules.users.entity.User;
 import cm.lightway.authentication.modules.users.entity.UserStatus;
 import cm.lightway.authentication.modules.users.repository.UserRepository;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -62,7 +63,10 @@ public class AuthService {
     }
 
     @Transactional
-    public LoginResponse loginWithGoogle(String email, boolean emailVerified) {
+    public LoginResponse loginWithGoogle(
+            String email,
+            boolean emailVerified,
+            String pictureUrl) {
         if (!emailVerified || email == null || email.isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
@@ -82,6 +86,10 @@ public class AuthService {
             );
         }
 
+        String validatedPictureUrl = validateGooglePictureUrl(pictureUrl);
+        if (validatedPictureUrl != null) {
+            user.setAvatarUrl(validatedPictureUrl);
+        }
         return completeLogin(user, OffsetDateTime.now(ZoneOffset.UTC));
     }
 
@@ -135,6 +143,27 @@ public class AuthService {
                 900,
                 user.isMustChangePassword()
         );
+    }
+
+    private String validateGooglePictureUrl(String pictureUrl) {
+        if (pictureUrl == null || pictureUrl.isBlank() || pictureUrl.length() > 2048) {
+            return null;
+        }
+
+        try {
+            URI uri = URI.create(pictureUrl);
+            String host = uri.getHost();
+            if (!"https".equalsIgnoreCase(uri.getScheme())
+                    || host == null
+                    || uri.getUserInfo() != null
+                    || !(host.equals("googleusercontent.com")
+                            || host.endsWith(".googleusercontent.com"))) {
+                return null;
+            }
+            return uri.toASCIIString();
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 
     private ResponseStatusException invalidCredentials() {

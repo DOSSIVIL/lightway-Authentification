@@ -20,6 +20,9 @@ public class User {
     @Column(nullable = false, unique = true, length = 254)
     private String email;
 
+    @Column(name = "\"avatarUrl\"", length = 2048)
+    private String avatarUrl;
+
     @Column(name = "\"passwordHash\"", nullable = false)
     private String passwordHash;
 
@@ -65,6 +68,14 @@ public class User {
 
     public String getEmail() {
         return email;
+    }
+
+    public String getAvatarUrl() {
+        return avatarUrl;
+    }
+
+    public void setAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
     }
 
     public String getPasswordHash() {

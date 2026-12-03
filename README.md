@@ -59,6 +59,10 @@ complete that change with password login before Google sign-in is enabled.
 
 The client ID is public by design. If a client secret has been exposed, revoke
 it in Google Cloud Console and generate a replacement before enabling OAuth.
+After a successful Google login, Spring stores Google's HTTPS profile-picture
+URL on the user record. The application uses that URL directly; it does not
+download or host the image. Accounts without a Google image continue to use
+their initials.
 
 ## Configuration and local startup
 
