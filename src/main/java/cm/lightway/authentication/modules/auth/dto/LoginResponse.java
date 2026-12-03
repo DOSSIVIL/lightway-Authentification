@@ -1,47 +1,42 @@
 
 package cm.lightway.authentication.modules.auth.dto;
 
-import java.util.UUID;
-
 public class LoginResponse {
 
-    private UUID id;
     private String email;
-    private String role;
     private String accessToken;
-    private String refreshToken;
+    private String tokenType;
+    private long expiresIn;
+    private boolean mustChangePassword;
 
     public LoginResponse(
-            UUID id,
             String email,
-            String role,
             String accessToken,
-            String refreshToken) {
-
-        this.id = id;
+            long expiresIn,
+            boolean mustChangePassword) {
         this.email = email;
-        this.role = role;
         this.accessToken = accessToken;
-        this.refreshToken = refreshToken;
-    }
-
-    public UUID getId() {
-        return id;
+        this.tokenType = "Bearer";
+        this.expiresIn = expiresIn;
     }
 
     public String getEmail() {
         return email;
     }
 
-    public String getRole() {
-        return role;
-    }
-
     public String getAccessToken() {
         return accessToken;
     }
 
-    public String getRefreshToken() {
-        return refreshToken;
+    public String getTokenType() {
+        return tokenType;
+    }
+
+    public long getExpiresIn() {
+        return expiresIn;
+    }
+
+    public boolean isMustChangePassword() {
+        return mustChangePassword;
     }
 }

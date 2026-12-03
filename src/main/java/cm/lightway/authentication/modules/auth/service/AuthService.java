@@ -8,9 +8,13 @@ import cm.lightway.authentication.modules.users.entity.User;
 import cm.lightway.authentication.modules.users.entity.UserStatus;
 import cm.lightway.authentication.modules.users.repository.UserRepository;
 
+import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -32,41 +36,108 @@ public class AuthService {
 
     public LoginResponse login(LoginRequest request) {
 
-        User user = userRepository.findByEmail(request.getEmail())
+        String email = request.getEmail().trim().toLowerCase();
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED,
                         "Email ou mot de passe incorrect"
                 ));
 
-        if (!passwordEncoder.matches(
-                request.getPassword(),
-                user.getPasswordHash())) {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) {
+            throw invalidCredentials();
+        }
 
+        if (user.getStatus() == UserStatus.SUSPENDED
+                || user.getStatus() == UserStatus.DELETED
+                || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            short failedAttempts = (short) Math.min(user.getFailedAttempts() + 1, Short.MAX_VALUE);
+            user.setFailedAttempts(failedAttempts);
+            user.setLockedUntil(failedAttempts >= 5 ? now.plusMinutes(15) : null);
+            userRepository.save(user);
+            throw invalidCredentials();
+        }
+
+        return completeLogin(user, now);
+    }
+
+    @Transactional
+    public LoginResponse loginWithGoogle(String email, boolean emailVerified) {
+        if (!emailVerified || email == null || email.isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
-                    "Email ou mot de passe incorrect"
+                    "Le compte Google ne possède pas une adresse e-mail vérifiée"
             );
         }
 
-        if (user.getStatus() != UserStatus.ACTIVE) {
+        User user = userRepository.findByEmail(email.trim().toLowerCase())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Aucun compte LightWay actif n’est associé à cette adresse"
+                ));
+        if (user.getStatus() != UserStatus.ACTIVE || user.isMustChangePassword()) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "Ce compte n'est pas actif"
+                    "Ce compte doit être activé et son mot de passe temporaire changé avant la connexion Google"
             );
         }
 
-        String accessToken =
-                jwtService.generateAccessToken(user);
+        return completeLogin(user, OffsetDateTime.now(ZoneOffset.UTC));
+    }
 
-        String refreshToken =
-                jwtService.generateRefreshToken(user);
-
+    public LoginResponse changePassword(
+            String email,
+            String currentPassword,
+            String newPassword) {
+        if (currentPassword.getBytes(StandardCharsets.UTF_8).length > 72
+                || newPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Les mots de passe ne doivent pas dépasser 72 octets UTF-8"
+            );
+        }
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Session utilisateur invalide"
+                ));
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Le mot de passe actuel est incorrect"
+            );
+        }
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setMustChangePassword(false);
+        userRepository.save(user);
         return new LoginResponse(
-                user.getId(),
                 user.getEmail(),
-                null,
-                accessToken,
-                refreshToken
+                jwtService.generateAccessToken(user),
+                900,
+                false
+        );
+    }
+
+    private LoginResponse completeLogin(User user, OffsetDateTime now) {
+        user.setStatus(UserStatus.ACTIVE);
+        user.setFailedAttempts((short) 0);
+        user.setLockedUntil(null);
+        user.setFirstLoginAt(user.getFirstLoginAt() == null ? now : user.getFirstLoginAt());
+        user.setLastLoginAt(now);
+        user.setLoginCount(user.getLoginCount() + 1);
+        userRepository.save(user);
+        return new LoginResponse(
+                user.getEmail(),
+                jwtService.generateAccessToken(user),
+                900,
+                user.isMustChangePassword()
+        );
+    }
+
+    private ResponseStatusException invalidCredentials() {
+        return new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Email ou mot de passe incorrect"
         );
     }
 }
