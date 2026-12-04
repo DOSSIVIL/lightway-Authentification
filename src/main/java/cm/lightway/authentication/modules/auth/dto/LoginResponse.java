@@ -18,6 +18,7 @@ public class LoginResponse {
         this.accessToken = accessToken;
         this.tokenType = "Bearer";
         this.expiresIn = expiresIn;
+        this.mustChangePassword = mustChangePassword;
     }
 
     public String getEmail() {

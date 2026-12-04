@@ -4,6 +4,7 @@ package cm.lightway.authentication.modules.auth.service;
 import cm.lightway.authentication.modules.auth.dto.LoginRequest;
 import cm.lightway.authentication.modules.auth.dto.LoginResponse;
 import cm.lightway.authentication.modules.auth.dto.MobileLoginResponse;
+import cm.lightway.authentication.modules.auth.dto.MobileRegisterRequest;
 import cm.lightway.authentication.modules.auth.dto.MobileUserResponse;
 import cm.lightway.authentication.modules.auth.security.GoogleIdTokenVerifierService.GoogleIdentity;
 import cm.lightway.authentication.modules.auth.security.JwtService;
@@ -18,6 +19,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -68,6 +70,53 @@ public class AuthService {
         }
 
         return completeLogin(user, now);
+    }
+
+    public MobileLoginResponse loginMobile(LoginRequest request) {
+        LoginResponse login = login(request);
+        if (login.isMustChangePassword()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Le mot de passe temporaire doit être changé avant la connexion mobile"
+            );
+        }
+
+        return new MobileLoginResponse(
+                login.getAccessToken(),
+                login.getTokenType(),
+                login.getExpiresIn(),
+                getMobileProfile(login.getEmail())
+        );
+    }
+
+    @Transactional
+    public MobileLoginResponse registerMobile(MobileRegisterRequest request) {
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        if (userRepository.findByEmailIgnoreCase(email).isPresent()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Un compte existe déjà pour cette adresse e-mail. Connectez-vous plutôt."
+            );
+        }
+
+        String password = request.getPassword();
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Le mot de passe ne doit pas dépasser 72 octets UTF-8"
+            );
+        }
+
+        int atIndex = email.indexOf('@');
+        String name = atIndex > 0 ? email.substring(0, atIndex) : "Conducteur";
+        User user = createMobileUser(name, email, passwordEncoder.encode(password), null);
+        LoginResponse login = completeLogin(user, OffsetDateTime.now(ZoneOffset.UTC));
+        return new MobileLoginResponse(
+                login.getAccessToken(),
+                login.getTokenType(),
+                login.getExpiresIn(),
+                toMobileUserResponse(user)
+        );
     }
 
     @Transactional
@@ -222,17 +271,26 @@ public class AuthService {
     }
 
     private User createMobileGoogleUser(GoogleIdentity identity, String email) {
-        User user = new User();
         int atIndex = email.indexOf('@');
         String name = identity.name() == null || identity.name().isBlank()
                 ? (atIndex > 0 ? email.substring(0, atIndex) : "Conducteur")
                 : identity.name().trim();
+        return createMobileUser(
+                name,
+                email,
+                passwordEncoder.encode(generateUnusablePassword()),
+                validateGooglePictureUrl(identity.pictureUrl())
+        );
+    }
+
+    private User createMobileUser(String name, String email, String passwordHash, String avatarUrl) {
+        User user = new User();
         user.setName(name.substring(0, Math.min(name.length(), 120)));
         user.setEmail(email);
         user.setStatus(UserStatus.ACTIVE);
         user.setMustChangePassword(false);
-        user.setPasswordHash(passwordEncoder.encode(generateUnusablePassword()));
-        user.setAvatarUrl(validateGooglePictureUrl(identity.pictureUrl()));
+        user.setPasswordHash(passwordHash);
+        user.setAvatarUrl(avatarUrl);
 
         User savedUser = userRepository.saveAndFlush(user);
         if (userRepository.assignRole(savedUser.getId(), DEFAULT_MOBILE_ROLE) != 1) {

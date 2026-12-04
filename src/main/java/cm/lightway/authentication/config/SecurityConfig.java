@@ -42,7 +42,7 @@ public class SecurityConfig {
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty())
                 .toList());
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         configuration.setExposedHeaders(List.of("Authorization"));
         configuration.setAllowCredentials(false);
@@ -69,6 +69,8 @@ public class SecurityConfig {
                         "/auth/password-reset",
                         "/auth/password-reset/confirm",
                         "/auth/google/callback",
+                        "/auth/mobile/login",
+                        "/auth/mobile/register",
                         "/auth/mobile/google",
                         "/oauth2/**",
                         "/health",

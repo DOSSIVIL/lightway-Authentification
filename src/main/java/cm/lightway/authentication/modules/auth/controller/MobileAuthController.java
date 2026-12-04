@@ -2,7 +2,9 @@ package cm.lightway.authentication.modules.auth.controller;
 
 import cm.lightway.authentication.modules.auth.dto.MobileConsentRequest;
 import cm.lightway.authentication.modules.auth.dto.MobileGoogleLoginRequest;
+import cm.lightway.authentication.modules.auth.dto.LoginRequest;
 import cm.lightway.authentication.modules.auth.dto.MobileLoginResponse;
+import cm.lightway.authentication.modules.auth.dto.MobileRegisterRequest;
 import cm.lightway.authentication.modules.auth.dto.MobileProfileRequest;
 import cm.lightway.authentication.modules.auth.dto.MobileUserResponse;
 import cm.lightway.authentication.modules.auth.security.GoogleIdTokenVerifierService;
@@ -11,6 +13,7 @@ import cm.lightway.authentication.modules.auth.service.AuthService;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +37,30 @@ public class MobileAuthController {
             GoogleIdTokenVerifierService googleIdTokenVerifier) {
         this.authService = authService;
         this.googleIdTokenVerifier = googleIdTokenVerifier;
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<MobileLoginResponse> loginWithPassword(
+            @Valid @RequestBody LoginRequest request) {
+        logger.info("Mobile password login request received");
+        try {
+            return ResponseEntity.ok(authService.loginMobile(request));
+        } catch (ResponseStatusException exception) {
+            logger.warn("Mobile password login rejected: status={}", exception.getStatusCode());
+            throw exception;
+        }
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<MobileLoginResponse> registerWithPassword(
+            @Valid @RequestBody MobileRegisterRequest request) {
+        logger.info("Mobile password registration request received");
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(authService.registerMobile(request));
+        } catch (ResponseStatusException exception) {
+            logger.warn("Mobile password registration rejected: status={}", exception.getStatusCode());
+            throw exception;
+        }
     }
 
     @PostMapping("/google")
