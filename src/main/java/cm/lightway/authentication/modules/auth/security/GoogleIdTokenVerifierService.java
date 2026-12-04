@@ -26,24 +26,14 @@ public class GoogleIdTokenVerifierService {
     }
 
     public GoogleIdentity verify(String idToken) {
+        GoogleIdToken verifiedToken;
         try {
-            GoogleIdToken verifiedToken = verifier.verify(idToken);
-            if (verifiedToken == null) {
-                throw new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED,
-                        "Le jeton Google est invalide ou destiné à une autre application"
-                );
-            }
-
-            GoogleIdToken.Payload payload = verifiedToken.getPayload();
-            Object picture = payload.get("picture");
-            Object name = payload.get("name");
-            return new GoogleIdentity(
-                    payload.getEmail(),
-                    Boolean.TRUE.equals(payload.getEmailVerified()),
-                    payload.getSubject(),
-                    name instanceof String value ? value : null,
-                    picture instanceof String value ? value : null
+            verifiedToken = verifier.verify(idToken);
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Le jeton Google est invalide ou destiné à une autre application",
+                    exception
             );
         } catch (IOException | GeneralSecurityException exception) {
             throw new ResponseStatusException(
@@ -52,6 +42,24 @@ public class GoogleIdTokenVerifierService {
                     exception
             );
         }
+
+        if (verifiedToken == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Le jeton Google est invalide ou destiné à une autre application"
+            );
+        }
+
+        GoogleIdToken.Payload payload = verifiedToken.getPayload();
+        Object picture = payload.get("picture");
+        Object name = payload.get("name");
+        return new GoogleIdentity(
+                payload.getEmail(),
+                Boolean.TRUE.equals(payload.getEmailVerified()),
+                payload.getSubject(),
+                name instanceof String value ? value : null,
+                picture instanceof String value ? value : null
+        );
     }
 
     public record GoogleIdentity(

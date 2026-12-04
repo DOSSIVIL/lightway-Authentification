@@ -9,7 +9,7 @@ public class MobileProfileRequest {
     @Size(max = 120)
     private String displayName;
 
-    @Pattern(regexp = "CAR|MOTO|BUS|TRUCK")
+    @Pattern(regexp = "CAR|MOTO|BUS|TAXI|TRUCK")
     private String vehicleType;
 
     public String getDisplayName() {
